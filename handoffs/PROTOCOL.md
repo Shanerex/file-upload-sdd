@@ -59,3 +59,24 @@ Why does this work exist?
 | `ready` | Receiving role may begin immediately |
 | `blocked` | Work cannot proceed — reason documented in handoff body |
 | `approved` | Human has reviewed and approved this handoff at the gate |
+
+---
+
+## Open Questions Gate
+
+Whenever a role hits ambiguity it cannot resolve from the specs, source code, or
+knowledge layer, it raises an **Open Questions Gate** BEFORE the normal approve/reject
+gate. No approve/reject gate is presented while open questions remain. Unknown external
+schemas (standard rule 4 — never assume external data shapes) always trigger this gate.
+
+Gate order for every role: **Open Questions Gate (if any) → Approve/Reject Gate.**
+
+```
+OPEN QUESTIONS — [Feature] — [current phase]
+
+These must be resolved before this phase can be approved:
+1. [question] — why it matters: [impact if guessed wrong]
+2. ...
+
+(Answer inline. The approve/reject gate will not be presented until these are resolved.)
+```
