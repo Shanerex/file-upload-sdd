@@ -1,9 +1,9 @@
 # file-upload-sdd — Claude Context
 
 ## What this project is
-A Spring Boot 4.0.6 / Java 21 REST API demonstrating Spec-Driven Development (SDD).
+A Spring Boot 4.0.6 / Java 17 REST API demonstrating Spec-Driven Development (SDD).
 It exposes five GCS (Google Cloud Storage) file-management features: upload, list, download/signed-URL, delete, and metadata retrieval.
-Stage: greenfield — skeleton only, no features implemented yet.
+Stage: feature 001 (file upload) SHIPPED at version 0.1.0 on 2026-06-06; features 002-005 pending.
 
 ## What this project is NOT
 - Not a frontend or UI application
@@ -38,7 +38,7 @@ file-upload-sdd/
 ├── ARCHITECTURE.md                                Stable technical truth — read at every session start
 ├── DECISIONS.md                                   ADR log — read before architectural/design work
 ├── LEARNINGS.md                                   Discovered quirks and workarounds — read before implementing
-├── pom.xml                                        Spring Boot 4.0.6, Java 21, Lombok, springdoc-openapi 3.0.2
+├── pom.xml                                        Spring Boot 4.0.6, Java 17, Lombok, springdoc-openapi 3.0.2, google-cloud-storage 2.40.1 — version 0.1.0
 ├── .claude/commands/                              Claude Code skills: /pm /qa /business /reviewer (+ /orchestrator /architect /dev once unblocked)
 ├── skills/                                        Source-of-truth role definitions (mirrored as .claude/commands/)
 ├── handoffs/                                      Role-transition handoff files + PROTOCOL.md
@@ -49,12 +49,28 @@ file-upload-sdd/
 ├── src/
 │   └── main/
 │       ├── java/com/example/file_upload_sdd/
-│       │   └── FileUploadSddApplication.java      Spring Boot entry point
+│       │   ├── FileUploadSddApplication.java      Spring Boot entry point
+│       │   ├── controller/
+│       │   │   └── FileController.java            POST /api/v1/files — upload endpoint
+│       │   ├── service/
+│       │   │   └── GcsStorageService.java         All GCS SDK logic — uploadFile()
+│       │   ├── model/
+│       │   │   ├── UploadResponse.java            201 response shape
+│       │   │   ├── ErrorResponse.java             Shared error envelope (all 5 features)
+│       │   │   └── GcsProperties.java             @ConfigurationProperties(prefix = "gcs")
+│       │   └── exception/
+│       │       ├── GlobalExceptionHandler.java    @RestControllerAdvice (all 5 features)
+│       │       ├── MissingFileException.java      400
+│       │       ├── FileSizeExceededException.java 413
+│       │       ├── UnsupportedMediaTypeException.java 415
+│       │       └── GcsOperationException.java     500
 │       └── resources/
-│           └── application.properties             App config (GCS bucket, size limits)
+│           └── application.properties             App config (GCS bucket, multipart limits)
 └── src/test/
     └── java/com/example/file_upload_sdd/
-        └── FileUploadSddApplicationTests.java     Context-load smoke test
+        ├── FileUploadSddApplicationTests.java     Context-load smoke test
+        ├── FileUploadControllerTest.java          @WebMvcTest — 5 controller tests
+        └── GcsStorageServiceTest.java             Unit tests — collision-detection (no-collision + collision paths)
 ```
 
 ## Agentic engineering structure
@@ -84,7 +100,7 @@ Wait for my approval before doing anything.
 
 | Spec ID | Feature | Status |
 |---------|---------|--------|
-| 001 | File Upload | requirements: approved, arch/design/impl/test: pending |
+| 001 | File Upload | **SHIPPED** — all 5 phases approved; shipped 2026-06-06 at v0.1.0 |
 | 002 | File Listing | requirements: approved, arch/design/impl/test: pending |
 | 003 | File Download / Signed URL | requirements: approved, arch/design/impl/test: pending |
 | 004 | File Deletion | requirements: approved, arch/design/impl/test: pending |
@@ -93,10 +109,31 @@ Wait for my approval before doing anything.
 ---
 
 ## TODOs (known gaps, not bugs)
-- GCS credentials / service account not yet configured in application.properties
-- `google-cloud-storage` Maven dependency not yet added to pom.xml (Architect to decide version)
+- GCS credentials / service account not yet configured in application.properties (values provided at deploy time)
 - SpringDoc OpenAPI UI not yet validated end-to-end
-- No global exception handler yet — needed before any feature ships
+- JaCoCo coverage tooling not yet configured (waived for 001; add during feature 002 setup)
+
+## JavaDoc status
+All 12 source and test files for Feature 001 carry JavaDoc as of version 0.1.0:
+class-level comments on every file; method-level `@param`/`@return`/`@throws` on all public
+methods in `FileController` and `GcsStorageService`; scenario comments on every `@Test` method
+in `FileUploadControllerTest` and `GcsStorageServiceTest`.
+
+## Architecture decisions recorded (see DECISIONS.md)
+- ADR-001: GCS SDK — `com.google.cloud:google-cloud-storage:2.40.1` added to pom.xml
+- ADR-002: Error envelope — `{ status, message, timestamp }` used by all 5 features
+- ADR-003: Object collision strategy — UUID suffix (first 8 hex chars) on filename before extension
+- ADR-004: Java version baseline — Java 17 accepted as official LTS baseline (no Java 21 features in use)
+
+## GCS service layer (established in 001 — binding for all features)
+- `GcsStorageService` in `com.example.file_upload_sdd.service` is the SOLE class that imports GCS SDK types
+- New GCS operations for features 002–005 are added as methods on this class — no new service classes
+- Credential initialisation: non-empty `gcs.credentials-path` → ServiceAccountCredentials; absent/empty → ADC
+
+## Response envelopes (locked in 001 — do not change)
+- **Success (upload 201):** `{ objectName, publicUrl, contentType, sizeBytes, uploadedAt }`
+- **Error (all features):** `{ status, message, timestamp }`
+- Java classes: `model/UploadResponse.java`, `model/ErrorResponse.java`
 
 ---
 

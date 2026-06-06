@@ -9,10 +9,10 @@ Load this file at the start of any agent session to ensure new work respects est
 
 | Layer | Choice | Version | Notes |
 |---|---|---|---|
-| Language | Java | 21 | Records, sealed classes, pattern matching available |
+| Language | Java | 17 | LTS baseline; no Java 21 features in use (see ADR-004) |
 | Framework | Spring Boot | 4.0.6 | Uses Spring MVC (not WebFlux) |
 | Build | Maven | wrapper (mvnw) | Do not switch to Gradle |
-| Storage | Google Cloud Storage | TBD — Architect sets in 001 | Only storage layer; no database |
+| Storage | Google Cloud Storage | 2.40.1 (`com.google.cloud:google-cloud-storage`) | Only storage layer; no database |
 | API docs | springdoc-openapi | 3.0.2 | Swagger UI at `/swagger-ui/index.html` |
 | Observability | Micrometer + Brave | Boot-managed | Tracing already wired |
 | Boilerplate | Lombok | Boot-managed | Use `@Data`, `@Builder`, `@RequiredArgsConstructor` |
@@ -54,14 +54,18 @@ src/test/java/com/example/file_upload_sdd/
 
 ## Data models
 
-### API response envelope (all success responses)
-Decided in 001-file-upload architecture phase. Until then, placeholder:
+### API response envelope (upload — 001)
+Locked in 001-file-upload design phase. Upload success response (HTTP 201):
 ```json
 {
-  "data": { },
-  "timestamp": "ISO-8601"
+  "objectName": "report-20260131T103045.pdf",
+  "publicUrl": "https://storage.googleapis.com/{bucket}/{objectName}",
+  "contentType": "application/pdf",
+  "sizeBytes": 204800,
+  "uploadedAt": "2026-01-31T10:30:45Z"
 }
 ```
+Java class: `model/UploadResponse.java` (Lombok `@Data @Builder`)
 
 ### API error envelope (all error responses)
 ```json
